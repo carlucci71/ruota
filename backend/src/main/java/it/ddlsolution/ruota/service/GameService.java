@@ -695,6 +695,8 @@ Passa
                 fase = Fase.FINE;
             }
         } else {
+            log.info("TENTATA: -{}-", soluzione);
+            log.info("SOLUZIONE -{}-",getTabelloneTurno().getFrase());
             ret.put("ESITO", "KO");
             nextGiocatoreEGira();
             if (valoreUltimoGiro == null) {
