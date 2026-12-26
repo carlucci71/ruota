@@ -665,15 +665,12 @@ Passa
                 int contaT = contaTriplete.getOrDefault(giocatoreCorrente, 0) + 1;
                 contaTriplete.put(giocatoreCorrente, contaT);
                 if (mancheCorrente.getMancheTriplete() < 3) {
-                    incrementaPuntiMancheGiocatoreCorrente(1000);
+                    giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 1000);
                 } else {
                     if (contaT==3){
-                        giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 5000);
+                        giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 3000);
                     } else {
-                        giocatoreCorrente.setPuntiManche(giocatoreCorrente.getPuntiManche() + 1000);
-                        for (Giocatore giocatore : giocatori) {
-                            giocatore.setPuntiTotale(giocatore.getPuntiTotale()+giocatore.getPuntiManche());
-                        }
+                        giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 1000);
                     }
                 }
             } else {
