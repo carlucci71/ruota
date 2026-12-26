@@ -70,11 +70,9 @@ public class GameService {
         incrementaPuntiManche(getGiocatoreCorrente(),punti);
     }
 
-    public void resetPuntiMancheAltriGiocatori(Giocatore vincitore) {
+    public void concludiManche() {
         for (Giocatore giocatore : giocatori) {
-            if (!giocatore.equals(vincitore)) {
-                giocatore.setPuntiManche(0);
-            }
+            giocatore.setPuntiManche(0);
         }
     }
 
@@ -671,20 +669,17 @@ Passa
                 } else {
                     if (contaT==3){
                         giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 5000);
-                        giocatoreCorrente.setPuntiManche(0);
                     } else {
                         giocatoreCorrente.setPuntiManche(giocatoreCorrente.getPuntiManche() + 1000);
                         for (Giocatore giocatore : giocatori) {
                             giocatore.setPuntiTotale(giocatore.getPuntiTotale()+giocatore.getPuntiManche());
-                            giocatore.setPuntiManche(0);
                         }
                     }
                 }
             } else {
                 giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + Math.max(1000, giocatoreCorrente.getPuntiManche()));
-                giocatoreCorrente.setPuntiManche(0);
             }
-            resetPuntiMancheAltriGiocatori(giocatoreCorrente);
+            concludiManche();
             if (progMancheCorrente == 0) {
                 giocatoreIniziaManche = giocatoreCorrente;
             } else {
