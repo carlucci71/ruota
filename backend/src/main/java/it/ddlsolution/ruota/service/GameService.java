@@ -666,6 +666,7 @@ Passa
                 contaTriplete.put(giocatoreCorrente, contaT);
                 if (mancheCorrente.getMancheTriplete() < 3) {
                     giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 1000);
+                    giocatoreCorrente.setPuntiManche(giocatoreCorrente.getPuntiManche() + 1000);
                 } else {
                     if (contaT==3){
                         giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + 3000);
@@ -676,7 +677,10 @@ Passa
             } else {
                 giocatoreCorrente.setPuntiTotale(giocatoreCorrente.getPuntiTotale() + Math.max(1000, giocatoreCorrente.getPuntiManche()));
             }
-            concludiManche();
+            if (mancheCorrente.getCategoriaManche() != CategoriaManche.TRIPLETE
+                    || mancheCorrente.getMancheTriplete() == 3) {
+                concludiManche();
+            }
             if (progMancheCorrente == 0) {
                 giocatoreIniziaManche = giocatoreCorrente;
             } else {

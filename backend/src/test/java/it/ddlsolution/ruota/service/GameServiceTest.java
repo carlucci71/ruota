@@ -83,7 +83,7 @@ class GameServiceTest {
         game.soluzione("PROVA");
 
         assertEquals(1000, gimmi.getPuntiTotale());
-        assertEquals(0, gimmi.getPuntiManche());
+        assertEquals(1000, gimmi.getPuntiManche());
     }
 
     @Test
