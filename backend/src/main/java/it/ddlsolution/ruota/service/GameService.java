@@ -201,11 +201,11 @@ public class GameService {
         fase = Fase.PARLA;
         Object ottenuto = getSpicchio(ruota, forzato);
         if (isUltimoTurnoGiraGimmi()) {
-            valoreUltimoGiro = ottenuto instanceof Integer
-                    ? (Integer) ottenuto
-                    : manches.get(progMancheCorrente).valoreCresce;
-            fase = Fase.PARLA;
-            return ottenuto;
+            int valoreEstratto = (Integer) ottenuto;
+            valoreUltimoGiro = valoreEstratto == manches.get(progMancheCorrente).valoreCresce
+                    ? valoreEstratto
+                    : valoreEstratto + 1000;
+            return valoreUltimoGiro;
         }
         if (ottenuto.equals(SpicchiCustom.TRIPLO)) {
             if (raddoppiaUse){

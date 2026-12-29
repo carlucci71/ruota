@@ -28,7 +28,7 @@ L'applicazione è divisa in 3 sezioni principali:
 - **Fase di Gioco**: Badge colorato che indica la fase
   - 🔵 GIRA: Devi girare la ruota
   - 🔴 PARLA: Puoi chiamare lettera o tentare soluzione
-  - 🟢 FINE: Partita conclusa
+  - 🟢 FINE: Partita conclusa, con la classifica finale (podio e punti totali)
 
 ### 3. 🎮 Azioni di Gioco
 

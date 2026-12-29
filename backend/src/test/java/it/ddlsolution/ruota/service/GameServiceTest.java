@@ -1,8 +1,10 @@
 package it.ddlsolution.ruota.service;
 
+import it.ddlsolution.ruota.controller.GameController;
 import it.ddlsolution.ruota.dto.Giocatore;
 import it.ddlsolution.ruota.dto.Tabellone;
 import it.ddlsolution.ruota.util.Utility;
+import it.ddlsolution.ruota.websocket.GameWebSocketHandler;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -14,6 +16,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 class GameServiceTest {
 
@@ -212,6 +215,26 @@ class GameServiceTest {
         assertThrows(RuntimeException.class, () -> game.gira("PASSA"));
         setPrivateField(game, "fase", GameService.Fase.GIRA);
         assertEquals(5000, game.gira("5000"));
+        assertEquals(5000, game.buildInfo().get("SPICCHIO"));
+        assertEquals(10000, game.chiamaConsonante('P', 5000).get("PUNTI"));
+    }
+
+    @Test
+    void giraGimmiIncrementaIlValoreEComunicaIlRisultato() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+        game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
+        GameController controller = new GameController(game, mock(GameWebSocketHandler.class));
+
+        Map<String, Object> risposta = controller.gira("500").getBody();
+
+        assertEquals(1500, risposta.get("SPICCHIO"));
+        assertEquals(500, game.getSpicchiUltimaEstrazione().get(game.getIndiceUltimoSpicchio()));
+        assertEquals(1500, game.buildInfo().get("SPICCHIO"));
     }
 
     @Test
@@ -230,8 +253,8 @@ class GameServiceTest {
         Map<String, Object> esito = game.chiamaConsonante('P', 500);
 
         assertEquals(GameService.Fase.TENTA, game.getFase());
-        assertEquals(1000, gimmi.getPuntiManche());
-        assertEquals(1000, esito.get("PUNTI"));
+        assertEquals(3000, gimmi.getPuntiManche());
+        assertEquals(3000, esito.get("PUNTI"));
     }
 
     @Test

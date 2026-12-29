@@ -9,6 +9,7 @@ import { TabelloneComponent } from './components/tabellone.component';
 import { AzioniComponent } from './components/azioni.component';
 import { SetupComponent } from './components/setup.component';
 import { MessaggioComponent } from './components/messaggio.component';
+import { ClassificaComponent } from './components/classifica.component';
 
 const passiMinimi = 3;
 const casualeNumeroPassi=8;
@@ -27,7 +28,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, GiocatoriComponent, TabelloneComponent, AzioniComponent, SetupComponent, MessaggioComponent],
+  imports: [CommonModule, GiocatoriComponent, TabelloneComponent, AzioniComponent, SetupComponent, MessaggioComponent, ClassificaComponent],
   template: `
     <div class="container">
     <!--  
@@ -37,6 +38,11 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
       <app-messaggio [lastMessage]="lastMessage"></app-messaggio>
 
       <div class="game-container">
+        <app-classifica
+          *ngIf="gameInfo?.Fase === 'FINE'"
+          [giocatori]="gameInfo?.Giocatori || []">
+        </app-classifica>
+
         <app-tabellone
           [tabellone]="getTabellone()"
           [giocatoreTurno]="getGiocatoreTurno()"
@@ -52,6 +58,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
         </app-tabellone>
 
         <app-azioni
+          *ngIf="gameInfo?.Fase !== 'FINE'"
           [giocatori]="gameInfo?.Giocatori || []"
           [fase]="gameInfo?.Fase"
           [canPlay]="canPlay()"
@@ -84,6 +91,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
         </app-azioni>
 
         <app-giocatori
+          *ngIf="gameInfo?.Fase !== 'FINE'"
           [giocatori]="gameInfo?.Giocatori || []"
           [fase]="gameInfo?.Fase"
           [giocatoreConnesso]="giocatoreConnesso"
@@ -189,7 +197,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private timerStepSorteggio?: ReturnType<typeof setTimeout>;
   private timerGiroRuota?: ReturnType<typeof setTimeout>;
   private ultimaVersioneEstrazioneRuota = 0;
-  private versioneSorteggioUltimoTurno = 0;
+  /** undefined finché non si riceve il primo stato dal server. */
+  private versioneSorteggioUltimoTurno?: number;
   private resyncTimer?: ReturnType<typeof setInterval>;
   private ultimoResync = 0;
   /** Giocatore associato a questo browser (undefined = modalità regia). */
@@ -320,12 +329,14 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private handleStepUltimoRound(data: GameInfo): void {
     const versione = data.VersioneSorteggioUltimoTurno ?? 0;
-    if (data.CategoriaManche !== 'ULTIMO_TURNO') {
+    // Al primo stato (es. dopo un refresh) il sorteggio è già avvenuto: niente notifica
+    const versionePrecedente = this.versioneSorteggioUltimoTurno;
+    if (versionePrecedente === undefined || data.CategoriaManche !== 'ULTIMO_TURNO' || data.Fase === 'FINE') {
       this.sorteggioUltimoRoundInCorso = false;
       this.versioneSorteggioUltimoTurno = versione;
       return;
     }
-    if (!data.ModalitaUltimoTurno || versione <= this.versioneSorteggioUltimoTurno) {
+    if (!data.ModalitaUltimoTurno || versione <= versionePrecedente) {
       return;
     }
 
