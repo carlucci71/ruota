@@ -48,6 +48,38 @@ public class GameService {
     private Integer progMancheCorrente;
     private Map<Giocatore, Integer> contaTriplete;
     private int contaChiamateNascoste;
+    private ModalitaUltimoTurno modalitaUltimoTurno;
+    private int versioneSorteggioUltimoTurno;
+
+    private void sorteggiaModalitaUltimoTurno() {
+        modalitaUltimoTurno = utility.randomUntil(4) == 1
+                ? ModalitaUltimoTurno.STANDARD
+                : ModalitaUltimoTurno.GIRA_GIMMI;
+        versioneSorteggioUltimoTurno++;
+    }
+
+    private boolean isUltimoTurnoGiraGimmi() {
+        return progMancheCorrente == manches.size() - 1
+                && modalitaUltimoTurno == ModalitaUltimoTurno.GIRA_GIMMI;
+    }
+
+    private void dopoChiamataStandardUltimoTurno() {
+        sorteggiaModalitaUltimoTurno();
+        valoreUltimoGiro = null;
+        fase = Fase.GIRA;
+    }
+
+    private boolean isSpicchioSpecialeUltimoGiro(Object spicchio) {
+        return spicchio == SpicchiCustom.PASSA
+                || spicchio == SpicchiCustom.GARAGE
+                || spicchio == SpicchiCustom.TRIPLO
+                || spicchio == SpicchiCustom.BANCAROTTA
+                || spicchio == SpicchiCustom.JOLLY
+                || spicchio == SpicchiCustom.RADDOPPIA
+                || spicchio == SpicchiCustom.CINEMA
+                || spicchio == SpicchiCustom.CIAK
+                || spicchio == SpicchiCustom.POPCORN;
+    }
 
     private Giocatore getGiocatoreCorrente() {
         String nome;
@@ -121,12 +153,17 @@ public class GameService {
                 spicchio = SpicchiCustom.CINEMA;
             }
             if (spicchio.equals(SpicchiCustom.GARAGE)) {
-                if (garageUse || progMancheCorrente == manches.size() - 1) {
+                if (garageUse || isUltimoTurnoGiraGimmi()) {
                     spicchio = 500;
                 }
             }
+            if (progMancheCorrente == manches.size() - 1
+                    && modalitaUltimoTurno == ModalitaUltimoTurno.STANDARD
+                    && spicchio == SpicchiCustom.GARAGE) {
+                continue;
+            }
             if (spicchio.equals(SpicchiCustom.JOLLY)) {
-                if (jollyUse || progMancheCorrente == manches.size() - 1) {
+                if (jollyUse || isUltimoTurnoGiraGimmi()) {
                     spicchio = 100;
                 }
             }
@@ -134,15 +171,18 @@ public class GameService {
                 spicchio = manches.get(progMancheCorrente).valoreCresce;
             }
             if (spicchio.equals(SpicchiCustom.TRIPLO)) {
-                if (raddoppiaUse || progMancheCorrente == manches.size() - 1) {
+                if (raddoppiaUse || isUltimoTurnoGiraGimmi()) {
                     spicchio = SpicchiCustom.BANCAROTTA;
                 }
+            }
+            if (isUltimoTurnoGiraGimmi() && isSpicchioSpecialeUltimoGiro(spicchio)) {
+                continue;
             }
             ruota.add(spicchio);
         }
         fase = Fase.PARLA;
         Object ottenuto = getSpicchio(ruota, forzato);
-        if (progMancheCorrente == manches.size() - 1) {
+        if (isUltimoTurnoGiraGimmi()) {
             valoreUltimoGiro = ottenuto instanceof Integer
                     ? (Integer) ottenuto
                     : manches.get(progMancheCorrente).valoreCresce;
@@ -354,6 +394,8 @@ public class GameService {
         raddoppiaUse = false;
         jollyUse = false;
         valoreUltimoGiro = null;
+        modalitaUltimoTurno = null;
+        versioneSorteggioUltimoTurno = 0;
         giocatoreIniziaManche = null;
         progMancheCorrente = null;
         contaTriplete = new HashMap<>();
@@ -503,6 +545,7 @@ public class GameService {
         fase = Fase.GIRA;
         if (progMancheCorrente == manches.size() - 1) {
             valoreUltimoGiro = null;
+            sorteggiaModalitaUltimoTurno();
         }
         if (manches.get(progMancheCorrente).isCinema) {
             contaCiakUse = 0;
@@ -555,6 +598,8 @@ Passa
         ret.put("TipoManche", manches.get(progMancheCorrente).tipoManche);
         ret.put("CategoriaManche", manches.get(progMancheCorrente).categoriaManche);
         ret.put("ValoreCresce", manches.get(progMancheCorrente).valoreCresce);
+        ret.put("ModalitaUltimoTurno", modalitaUltimoTurno);
+        ret.put("VersioneSorteggioUltimoTurno", versioneSorteggioUltimoTurno);
         if (!ObjectUtils.isEmpty(valoreUltimoGiro)) {
             ret.put("SPICCHIO", valoreUltimoGiro);
         }
@@ -575,7 +620,7 @@ Passa
         Map<String, Object> ret = new LinkedHashMap<>();
         ret.put("CONSONANTE", consonante);
         ret.put("TROVATE", trovate);
-        if (progMancheCorrente == manches.size() - 1) {
+        if (isUltimoTurnoGiraGimmi()) {
             int valoreFisso = valoreUltimoGiro != null
                     ? valoreUltimoGiro
                     : manches.get(progMancheCorrente).valoreCresce;
@@ -627,6 +672,10 @@ Passa
         } else {
             fase = Fase.GIRA;
         }
+        if (progMancheCorrente == manches.size() - 1
+                && modalitaUltimoTurno == ModalitaUltimoTurno.STANDARD) {
+            dopoChiamataStandardUltimoTurno();
+        }
         return ret;
     }
 
@@ -650,7 +699,7 @@ Passa
 
     public Map<String, Object> compraVocale(Character vocale) {
         Map<String, Object> ret = new HashMap<>();
-        if (fase != Fase.GIRA && !(progMancheCorrente == manches.size() - 1 && fase == Fase.PARLA)) {
+        if (fase != Fase.GIRA && !(isUltimoTurnoGiraGimmi() && fase == Fase.PARLA)) {
             throw new RuntimeException("Puoi comprare una vocale solo nelle fasi GIRA o PARLA, ora sei in fase: " + fase.name());
         }
         if (isVocale(vocale) == false) {
@@ -663,11 +712,11 @@ Passa
         }
         incrementaPuntiMancheGiocatoreCorrente(-500);
         int trovate = adaptLettera(vocale);
-        if (trovate == 0 && progMancheCorrente != manches.size() - 1) {
+        if (trovate == 0 && !isUltimoTurnoGiraGimmi()) {
             nextGiocatoreEGira();
         }
         ret.put("TROVATE", trovate);
-        if (progMancheCorrente == manches.size() - 1) {
+        if (isUltimoTurnoGiraGimmi()) {
             if (trovate == 0) {
                 nextGiocatoreEGira();
                 fase = Fase.PARLA;
@@ -676,6 +725,9 @@ Passa
             }
         } else {
             fase = Fase.GIRA;
+            if (progMancheCorrente == manches.size() - 1) {
+                dopoChiamataStandardUltimoTurno();
+            }
         }
         return ret;
     }
@@ -730,11 +782,11 @@ Passa
             log.info("SOLUZIONE -{}-",getTabelloneTurno().getFrase());
             ret.put("ESITO", "KO");
             nextGiocatoreEGira();
-            if (valoreUltimoGiro == null) {
-                fase = progMancheCorrente == manches.size() - 1 ? Fase.PARLA : Fase.GIRA;
-            } else {
+            if (isUltimoTurnoGiraGimmi()) {
                 ret.put("SPICCHIO", valoreUltimoGiro);
                 fase = Fase.PARLA;
+            } else {
+                fase = Fase.GIRA;
             }
         }
         return ret;
@@ -750,10 +802,10 @@ Passa
         }
         ret.put("ESITO", "KO");
         nextGiocatoreEGira();
-        if (progMancheCorrente == manches.size() - 1) {
+        if (isUltimoTurnoGiraGimmi()) {
             fase = Fase.PARLA;
         } else {
-            fase = Fase.PARLA;
+            fase = Fase.GIRA;
         }
         return ret;
     }
@@ -828,6 +880,8 @@ Passa
     }
 
     enum Fase {SETUP, GIRA, PARLA, FINE, TENTA}
+
+    public enum ModalitaUltimoTurno {STANDARD, GIRA_GIMMI}
 
     public enum TipoManche {AUTO_SINGOLA_CHIAMATA, SUPER_FAST, STANDARD, DOPO_CAMPANELLA}
 

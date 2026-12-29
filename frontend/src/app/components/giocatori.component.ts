@@ -58,13 +58,13 @@ import { Giocatore } from '../models/game.model';
   `,
   styles: [`
     .giocatori-section {
-      margin-bottom: 30px;
+      margin-bottom: 0;
     }
 
     .add-player {
       display: flex;
       gap: 10px;
-      margin-bottom: 20px;
+      margin-bottom: 10px;
       
       input {
         flex: 1;
@@ -72,7 +72,7 @@ import { Giocatore } from '../models/game.model';
     }
 
     .players-list {
-      margin: 20px 0;
+      margin: 8px 0;
     }
 
     h3 {
@@ -85,8 +85,8 @@ import { Giocatore } from '../models/game.model';
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 15px;
-      margin-bottom: 10px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
       background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
       border-radius: 10px;
       transition: transform 0.2s ease;
@@ -124,7 +124,7 @@ import { Giocatore } from '../models/game.model';
       font-weight: bold;
       color: #333;
       display: block;
-      margin-bottom: 8px;
+      margin-bottom: 5px;
     }
 
     .player-stats {

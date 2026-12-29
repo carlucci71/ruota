@@ -25,6 +25,8 @@ export interface GameInfo {
   Tabelloni?: number;
   TipoManche?: string;
   CategoriaManche?: string;
+  ModalitaUltimoTurno?: string;
+  VersioneSorteggioUltimoTurno?: number;
   GiocatorePrenotato?: string;
   ValoreCresce?: string;
   POSIZIONE?: number;

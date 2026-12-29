@@ -43,7 +43,7 @@ import { Giocatore } from '../models/game.model';
       </div>
       </div>
       </div>
-      <div class="solution-row" *ngIf="canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (!isUltimoTurno && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA') || fase === 'TENTA') && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
+      <div class="solution-row" *ngIf="canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (!isUltimoTurnoGiraGimmi && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA') || fase === 'TENTA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
         <div class="flex-row">
           <input 
             type="text" 
@@ -66,7 +66,7 @@ import { Giocatore } from '../models/game.model';
             class="btn-primary btn-large" 
             [disabled]="!puoAgire"
             (click)="gira()">
-            🎰 GIRA LA RUOTA
+            🎰 {{ testoGiraRuota }}
           </button>
         </div>
         <div class="spin-result" *ngIf="ultimoSpicchio">
@@ -75,7 +75,7 @@ import { Giocatore } from '../models/game.model';
         </div>
       </div>
 
-      <div class="spin-result standalone-spin-result" *ngIf="ultimoSpicchio && !(canPlay && fase === 'GIRA' && puoAgire && !isAutoSingolaChiamata && tipoManche !== 'DOPO_CAMPANELLA')">
+      <div class="spin-result standalone-spin-result" *ngIf="ultimoSpicchio && fase !== 'FINE' && !(canPlay && fase === 'GIRA' && puoAgire && !isAutoSingolaChiamata && tipoManche !== 'DOPO_CAMPANELLA')">
         <strong>Risultato:</strong>
         <span class="spicchio-value">{{ ultimoSpicchio }}</span>
       </div>
@@ -93,7 +93,7 @@ import { Giocatore } from '../models/game.model';
         </div>
       </div>
 
-      <div class="action-group" *ngIf="canPlay && (fase === 'GIRA' || (isUltimoTurno && fase === 'PARLA')) && puoAgire && !isAutoSingolaChiamata">
+      <div class="action-group" *ngIf="canPlay && (fase === 'GIRA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && puoAgire && !isAutoSingolaChiamata && !isGimmiGiraRuota">
         <h3>Compra Vocale</h3>
         <div class="vowels-grid">
           <button 
@@ -109,20 +109,20 @@ import { Giocatore } from '../models/game.model';
   `,
   styles: [`
     .azioni-section {
-      margin-bottom: 30px;
+      margin-bottom: 0;
     }
 
     .action-group {
       background: #f8f9fa;
-      padding: 20px;
+      padding: 14px;
       border-radius: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 8px;
       border: 2px solid #e9ecef;
 
       h3 {
         color: #495057;
         font-size: 1.1em;
-        margin-bottom: 15px;
+        margin-bottom: 10px;
         text-align: left;
       }
     }
@@ -138,8 +138,8 @@ import { Giocatore } from '../models/game.model';
     }
 
     .solution-row {
-      padding-top: 12px;
-      margin-bottom: 20px;
+      padding-top: 6px;
+      margin-bottom: 8px;
     }
 
     .flex-column {
@@ -172,9 +172,10 @@ import { Giocatore } from '../models/game.model';
       aspect-ratio: 1;
     }
 
+
     .spin-result {
-      margin-top: 15px;
-      padding: 15px;
+      margin: 8px 0;
+      padding: 10px 15px;
       background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%);
       border-radius: 10px;
       text-align: center;
@@ -224,11 +225,13 @@ import { Giocatore } from '../models/game.model';
 })
 export class AzioniComponent {
   @Input() giocatori: Giocatore[] = [];
+  @Input() giocatoreTurno?: string;
   @Input() fase?: string;
   @Input() canPlay = false;
   @Input() ultimoSpicchio?: string | number;
   @Input() tipoManche?: string;
   @Input() categoriaManche?: string;
+  @Input() modalitaUltimoTurno?: string;
   @Input() giocatorePrenotato?: string;
   @Input() timerAttivo = false;
   @Input() isAutoSingolaChiamata = false;
@@ -263,6 +266,23 @@ export class AzioniComponent {
     return this.categoriaManche === 'ULTIMO_TURNO';
   }
 
+  get isUltimoTurnoGiraGimmi(): boolean {
+    return this.isUltimoTurno && this.modalitaUltimoTurno === 'GIRA_GIMMI';
+  }
+
+  get testoGiraRuota(): string {
+    if (this.isUltimoTurno) {
+      return this.isUltimoTurnoGiraGimmi
+        ? 'GIMMI GIRA LA RUOTA'
+        : `${this.giocatoreTurno || 'GIOCATORE'} GIRA LA RUOTA`;
+    }
+    return 'GIRA LA RUOTA';
+  }
+
+  get isGimmiGiraRuota(): boolean {
+    return this.isUltimoTurnoGiraGimmi && this.fase === 'GIRA';
+  }
+
   isFase(fase: string): boolean {
     return this.fase === fase;
   }
@@ -292,7 +312,9 @@ export class AzioniComponent {
     if (this.soluzione) {
       this.onSoluzione.emit(this.soluzione);
       this.soluzione = '';
-      this.startTimer();
+      if (!this.isUltimoTurnoGiraGimmi) {
+        this.startTimer();
+      }
     }
   }
 
@@ -310,7 +332,11 @@ export class AzioniComponent {
   }
 
   daiSoluzione(): void {
-    this.onDaiSoluzione.emit();
+    if (this.isUltimoTurnoGiraGimmi) {
+      return;
+    } else {
+      this.onDaiSoluzione.emit();
+    }
   }
 
 }

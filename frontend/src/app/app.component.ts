@@ -35,6 +35,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
         <app-tabellone
           [tabellone]="getTabellone()"
           [giocatoreTurno]="getGiocatoreTurno()"
+          [giocatori]="gameInfo?.Giocatori || []"
           [fase]="gameInfo?.Fase"
           [isAutoSingolaChiamata]="isAutoSingolaChiamata()"
           [valoreCresce]="gameInfo?.ValoreCresce"
@@ -52,6 +53,8 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
           [ultimoSpicchio]="ultimoSpicchio"
           [tipoManche]="gameInfo?.TipoManche"
           [categoriaManche]="gameInfo?.CategoriaManche"
+          [modalitaUltimoTurno]="gameInfo?.ModalitaUltimoTurno"
+          [giocatoreTurno]="getGiocatoreTurno()?.nome"
           [giocatorePrenotato]="gameInfo?.GiocatorePrenotato"
           [timerAttivo]="isTimerAttivo()"
           [isAutoSingolaChiamata]="isAutoSingolaChiamata()"
@@ -97,6 +100,9 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
   styles: [`
     .game-container {
       max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     .ws-status {
@@ -126,8 +132,8 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
     }
 
     .debug-info {
-      margin-top: 30px;
-      padding: 20px;
+      margin-top: 0;
+      padding: 14px;
       background: #f8f9fa;
       border-radius: 10px;
       border: 2px dashed #dee2e6;
@@ -150,6 +156,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
 export class AppComponent implements OnInit, OnDestroy {
   gameInfo?: GameInfo;
   ultimoSpicchio?: string | number;
+  sorteggioUltimoRoundInCorso = false;
   lastMessage?: { text: string; type: string };
   showDebug = false;
   private autoSingolaChiamataTimer?: ReturnType<typeof setInterval>;
@@ -162,6 +169,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private tentaTimerStoppatoManualmente = false;
   private realtimeSubscription?: Subscription;
   private statoConnessioneSubscription?: Subscription;
+  private timerStepSorteggio?: ReturnType<typeof setTimeout>;
+  private versioneSorteggioUltimoTurno = 0;
   private resyncTimer?: ReturnType<typeof setInterval>;
   private ultimoResync = 0;
   /** Giocatore associato a questo browser (undefined = modalità regia). */
@@ -203,6 +212,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.realtimeService.disconnect();
     this.stopAutoSingolaChiamataLoop();
     this.stopTentaCountdown();
+    if (this.timerStepSorteggio) {
+      clearTimeout(this.timerStepSorteggio);
+      this.timerStepSorteggio = undefined;
+    }
   }
 
   /**
@@ -264,8 +277,40 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private setGameInfo(data: GameInfo): void {
     this.gameInfo = data;
+    this.handleStepUltimoRound(data);
     this.handleTipoManche();
     this.handleTentaFase();
+  }
+
+  private handleStepUltimoRound(data: GameInfo): void {
+    const versione = data.VersioneSorteggioUltimoTurno ?? 0;
+    if (data.CategoriaManche !== 'ULTIMO_TURNO') {
+      this.sorteggioUltimoRoundInCorso = false;
+      this.versioneSorteggioUltimoTurno = versione;
+      return;
+    }
+    if (!data.ModalitaUltimoTurno || versione <= this.versioneSorteggioUltimoTurno) {
+      return;
+    }
+
+    this.versioneSorteggioUltimoTurno = versione;
+    this.sorteggioUltimoRoundInCorso = true;
+    const chiGira = data.ModalitaUltimoTurno === 'GIRA_GIMMI'
+      ? 'GIMMI'
+      : data.GiocatoreTurno;
+    setTimeout(() => {
+      this.showMessage(
+        `🎲 Ultimo round: ${data.ModalitaUltimoTurno}. Ora gira ${chiGira}.`,
+        'info'
+      );
+    });
+    if (this.timerStepSorteggio) {
+      clearTimeout(this.timerStepSorteggio);
+    }
+    this.timerStepSorteggio = setTimeout(() => {
+      this.sorteggioUltimoRoundInCorso = false;
+      this.timerStepSorteggio = undefined;
+    }, 1500);
   }
 
   /**
@@ -523,6 +568,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   canPlay(): boolean {
+    if (this.sorteggioUltimoRoundInCorso) {
+      return false;
+    }
     const fase = this.gameInfo?.Fase;
     if (this.gameInfo?.TipoManche === 'DOPO_CAMPANELLA'){
       return true;
@@ -724,7 +772,7 @@ export class AppComponent implements OnInit, OnDestroy {
   handleCompraVocale(data: GameInfo): void {
         this.setGameInfo(data);
         this.showMessage(`Trovate ${data.TROVATE} ${data.VOCALE}.`, 'success');
-        this.ultimoSpicchio = undefined;
+        this.ultimoSpicchio = data.SPICCHIO ?? undefined;
   }
 
   handleChiamaConsonante(data: GameInfo): void {
@@ -734,7 +782,7 @@ export class AppComponent implements OnInit, OnDestroy {
           ret = ret + ' Punti '+data.PUNTI;
         }
         this.showMessage(ret, 'success');
-          if (data.SPICCHIO){
+          if (data.SPICCHIO !== undefined){
             this.ultimoSpicchio = data.SPICCHIO;
           } else{
             this.ultimoSpicchio = undefined;
@@ -749,7 +797,7 @@ export class AppComponent implements OnInit, OnDestroy {
         } else {
         if (data.ESITO && data.ESITO === 'OK') {
           this.showMessage('SOLUZIONE CORRETTA: ' + data.FRASE_TENTATA, 'success');
-          if (data.SPICCHIO){
+          if (data.SPICCHIO !== undefined){
             this.ultimoSpicchio = data.SPICCHIO;
           }
         } else {

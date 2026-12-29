@@ -36,12 +36,12 @@ import { FormsModule } from '@angular/forms';
   `,
   styles: [`
     .setup-section {
-      margin-bottom: 30px;
+      margin-bottom: 0;
     }
 
     .action-group {
       background: #f8f9fa;
-      padding: 20px;
+      padding: 12px;
       border-radius: 12px;
       border: 2px solid #e9ecef;
     }

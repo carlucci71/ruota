@@ -11,8 +11,26 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GameServiceTest {
+
+    private static class UtilityModalitaUltimoTurno extends Utility {
+        private final int[] risultati;
+        private int indice;
+
+        private UtilityModalitaUltimoTurno(int... risultati) {
+            this.risultati = risultati;
+        }
+
+        @Override
+        public int randomUntil(int max) {
+            if (max == 4) {
+                return risultati[Math.min(indice++, risultati.length - 1)];
+            }
+            return 1;
+        }
+    }
 
     private static void setPrivateField(GameService game, String fieldName, Object value) throws Exception {
         Field field = GameService.class.getDeclaredField(fieldName);
@@ -41,6 +59,90 @@ class GameServiceTest {
     }
 
     @Test
+    void ultimaMancheConEsitoZeroRestaStandard() throws Exception {
+        GameService game = new GameService(new UtilityModalitaUltimoTurno(1, 1));
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+        game.chiamaConsonante('P', 500);
+
+        assertEquals(GameService.ModalitaUltimoTurno.STANDARD, game.getModalitaUltimoTurno());
+        assertEquals(GameService.Fase.GIRA, game.getFase());
+        assertEquals(null, game.getValoreUltimoGiro());
+        assertEquals(2, game.getVersioneSorteggioUltimoTurno());
+    }
+
+    @Test
+    void ultimaMancheStandardPassaAGiraGimmiAlRiestratto() throws Exception {
+        GameService game = new GameService(new UtilityModalitaUltimoTurno(1, 2));
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+        game.chiamaConsonante('P', 500);
+
+        assertEquals(GameService.ModalitaUltimoTurno.GIRA_GIMMI, game.getModalitaUltimoTurno());
+        assertEquals(GameService.Fase.GIRA, game.getFase());
+        assertEquals(GameService.ModalitaUltimoTurno.GIRA_GIMMI, game.buildInfo().get("ModalitaUltimoTurno"));
+        assertEquals(2, game.buildInfo().get("VersioneSorteggioUltimoTurno"));
+    }
+
+    @Test
+    void ultimaMancheStandardDopoVocaleTornaAGira() throws Exception {
+        GameService game = new GameService(new UtilityModalitaUltimoTurno(1, 1));
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        Giocatore gimmi = getGiocatore(game, "GIMMI");
+        gimmi.setPuntiManche(500);
+        game.compraVocale('I');
+
+        assertEquals(GameService.ModalitaUltimoTurno.STANDARD, game.getModalitaUltimoTurno());
+        assertEquals(GameService.Fase.GIRA, game.getFase());
+        assertEquals(null, game.getValoreUltimoGiro());
+    }
+
+    @Test
+    void ultimaMancheStandardNonAccettaGarage() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.STANDARD);
+
+        assertThrows(RuntimeException.class, () -> game.gira("GARAGE"));
+    }
+
+    @Test
+    void giraGimmiNonAccettaGliSpicchiSpeciali() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
+
+        assertThrows(RuntimeException.class, () -> game.gira("PASSA"));
+        setPrivateField(game, "fase", GameService.Fase.GIRA);
+        assertEquals(5000, game.gira("5000"));
+    }
+
+    @Test
     void dopoLaConsonanteDellUltimaMancheSiPassaAllaSoluzione() throws Exception {
         GameService game = new GameService(new Utility());
         game.resetGiocatori();
@@ -49,6 +151,7 @@ class GameServiceTest {
         setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
 
         game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
         game.gira("500");
         Giocatore gimmi = getGiocatore(game, "GIMMI");
         gimmi.setPuntiManche(0);
@@ -71,6 +174,7 @@ class GameServiceTest {
         setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
 
         game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
         game.gira("500");
         Giocatore gimmi = getGiocatore(game, "GIMMI");
         gimmi.setPuntiManche(500);
@@ -92,6 +196,7 @@ class GameServiceTest {
         setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
 
         game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
         game.gira("500");
 
         Map<String, Object> esito = game.chiamaConsonante('Z', 500);
@@ -110,6 +215,7 @@ class GameServiceTest {
         setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
 
         game.avvia("GIMMI");
+        setPrivateField(game, "modalitaUltimoTurno", GameService.ModalitaUltimoTurno.GIRA_GIMMI);
         game.gira("500");
         Giocatore gimmi = getGiocatore(game, "GIMMI");
         gimmi.setPuntiManche(500);

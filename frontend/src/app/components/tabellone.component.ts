@@ -8,34 +8,6 @@ import { Tabellone, Giocatore } from '../models/game.model';
   imports: [CommonModule],
   template: `
     <div class="tabellone-section" *ngIf="fase !== 'FINE'">
-      <div class="game-board" *ngIf="tabellone && isTabelloneValid()">
-        <div class="category">
-          <strong> {{ tabellone.titolo }} </strong>
-        </div>
-        
-        <div class="frase">
-          <div class="frase-row" *ngFor="let row of getFraseRows()">
-            <div class="word" *ngFor="let word of row">
-              <div class="letter" *ngFor="let char of word.text.split(''); let i = index"
-                   [class.highlighted]="isPosizione(word.startIndex + i)">
-                <span [class.revealed]="char !== '-'">
-                  {{ char === '-' ? '' : char }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="status">
-          <span class="status-item" [class.finished]="tabellone.consonantiFinite">
-            🔤 Consonanti: {{ tabellone.consonantiFinite ? 'FINITE' : 'Disponibili' }}
-          </span>
-          <span class="status-item" [class.finished]="tabellone.vocaliFinite">
-            🅰️ Vocali: {{ tabellone.vocaliFinite ? 'FINITE' : 'Disponibili' }}
-          </span>
-        </div>
-      </div>
-
       <div class="current-player" *ngIf="giocatoreTurno">
         <div class="player-info-row">
           <div class="turn-info" *ngIf="!isAutoSingolaChiamata">
@@ -83,26 +55,105 @@ import { Tabellone, Giocatore } from '../models/game.model';
           </div>
         </div>
       </div>
+
+      <div class="points-recap" *ngIf="giocatori.length">
+        <span class="player-score"
+              *ngFor="let giocatore of giocatori"
+              [class.turno-attivo]="isGiocatoreTurno(giocatore)">
+          <strong>{{ giocatore.nome }}:</strong>
+          {{ giocatore.puntiManche }}
+          <span class="total-score">[{{ giocatore.puntiTotale }}]</span>
+        </span>
+      </div>
+
+      <div class="game-board" *ngIf="tabellone && isTabelloneValid()">
+          <div class="category">
+            <strong> {{ tabellone.titolo }} </strong>
+          </div>
+
+          <div class="frase">
+            <div class="frase-row" *ngFor="let row of getFraseRows()">
+              <div class="word" *ngFor="let word of row">
+                <div class="letter" *ngFor="let char of word.text.split(''); let i = index"
+                     [class.highlighted]="isPosizione(word.startIndex + i)">
+                  <span [class.revealed]="char !== '-'">
+                    {{ char === '-' ? '' : char }}
+                  </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="status">
+            <span class="status-item" [class.finished]="tabellone.consonantiFinite">
+              🔤 Consonanti: {{ tabellone.consonantiFinite ? 'FINITE' : 'Disponibili' }}
+            </span>
+            <span class="status-item" [class.finished]="tabellone.vocaliFinite">
+              🅰️ Vocali: {{ tabellone.vocaliFinite ? 'FINITE' : 'Disponibili' }}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
     .tabellone-section {
-      margin-bottom: 30px;
+      margin-bottom: 0;
     }
 
     .game-board {
       background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
-      padding: 25px;
+      padding: 16px;
       border-radius: 15px;
       box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .points-recap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin: 0 0 8px;
+      padding: 7px 10px;
+      background: rgba(255, 255, 255, 0.94);
+      border-radius: 10px;
+      color: #374151;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      white-space: nowrap;
+    }
+
+    .player-score {
+      padding: 0 8px;
+      border-right: 1px solid #d1d5db;
+
+      &:last-child {
+        border-right: 0;
+      }
+    }
+
+    .player-score.turno-attivo {
+      margin: 0 2px;
+      padding: 5px 10px;
+      border: 2px solid #667eea;
+      border-right: 2px solid #667eea;
+      border-radius: 8px;
+      background: #eef0ff;
+      color: #303a80;
+      box-shadow: 0 2px 6px rgba(102, 126, 234, 0.35);
+    }
+
+    .total-score {
+      color: #667eea;
+      font-weight: 700;
     }
 
     .category {
       text-align: center;
       font-size: 1.3em;
       color: #d35400;
-      margin-bottom: 20px;
-      padding: 10px;
+      margin-bottom: 12px;
+      padding: 7px 10px;
       background: rgba(255, 255, 255, 0.8);
       border-radius: 8px;
       font-weight: bold;
@@ -112,9 +163,9 @@ import { Tabellone, Giocatore } from '../models/game.model';
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      margin: 25px 0;
-      min-height: 100px;
+      gap: 8px;
+      margin: 14px 0;
+      min-height: 80px;
     }
 
     .frase-row {
@@ -179,8 +230,9 @@ import { Tabellone, Giocatore } from '../models/game.model';
     .status {
       display: flex;
       justify-content: space-around;
-      margin-top: 20px;
-      padding-top: 20px;
+      gap: 24px;
+      margin-top: 12px;
+      padding-top: 12px;
       border-top: 2px solid rgba(255, 255, 255, 0.5);
     }
 
@@ -198,18 +250,18 @@ import { Tabellone, Giocatore } from '../models/game.model';
     }
 
     .current-player {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: #667eea;
       color: white;
-      padding: 15px 20px;
+      padding: 10px 14px;
       border-radius: 15px;
-      margin: 20px 0;
+      margin: 0 0 8px;
     }
 
     .player-info-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 20px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
@@ -224,7 +276,6 @@ import { Tabellone, Giocatore } from '../models/game.model';
       color: #ffd700;
       font-size: 1.3em;
       font-weight: bold;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
     }
 
     .specials-info {
@@ -286,6 +337,7 @@ import { Tabellone, Giocatore } from '../models/game.model';
 export class TabelloneComponent {
   @Input() tabellone?: Tabellone;
   @Input() giocatoreTurno?: Giocatore;
+  @Input() giocatori: Giocatore[] = [];
   @Input() fase?: string;
   @Input() tipoManche?: string;
   @Input() categoriaManche?: string;
@@ -295,6 +347,12 @@ export class TabelloneComponent {
   @Input() isAutoSingolaChiamata = false;
   isTabelloneValid(): boolean {
     return typeof this.tabellone === 'object' && !!this.tabellone.frase;
+  }
+
+  isGiocatoreTurno(giocatore: Giocatore): boolean {
+    return !this.isAutoSingolaChiamata
+      && !!this.giocatoreTurno
+      && giocatore.nome.trim().toUpperCase() === this.giocatoreTurno.nome.trim().toUpperCase();
   }
 
   getFraseRows(): { text: string; startIndex: number }[][] {
