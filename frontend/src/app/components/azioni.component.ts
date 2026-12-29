@@ -43,7 +43,7 @@ import { Giocatore } from '../models/game.model';
       </div>
       </div>
       </div>
-      <div class="solution-row" *ngIf="canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (!isUltimoTurnoGiraGimmi && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA') || fase === 'TENTA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
+      <div class="solution-row" *ngIf="!giraInCorso && canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (!isUltimoTurnoGiraGimmi && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA') || fase === 'TENTA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
         <div class="flex-row">
           <input 
             type="text" 
@@ -59,28 +59,46 @@ import { Giocatore } from '../models/game.model';
         </div>
       </div>
 
+      <div class="spin-result" [class.in-animazione]="giraInCorso"
+           *ngIf="(spicchioAnimazione !== undefined || ultimoSpicchio !== undefined) && (fase === 'GIRA' || giraInCorso)">
+        <div class="spicchi-ticker" *ngIf="giraInCorso; else risultatoFinale">
+          <span class="spicchio-laterale">{{ spicchioPrecedente ?? '·' }}</span>
+          <span class="spicchio-value">{{ spicchioAnimazione }}</span>
+          <span class="spicchio-laterale">{{ spicchioSuccessivo ?? '·' }}</span>
+          <span class="spicchio-laterale spicchio-futuro">{{ spicchioDopoSuccessivo ?? '·' }}</span>
+          <span class="spicchio-laterale spicchio-futuro-lontano">{{ spicchioTerzoSuccessivo ?? '·' }}</span>
+        </div>
+        <ng-template #risultatoFinale>
+          <span class="spicchio-value">{{ ultimoSpicchio }}</span>
+        </ng-template>
+      </div>
+
       <div class="action-group" *ngIf="canPlay && fase === 'GIRA' && puoAgire && !isAutoSingolaChiamata && tipoManche !== 'DOPO_CAMPANELLA'">
         <h3>Gira la Ruota</h3>
         <div class="flex-row">
           <button 
             class="btn-primary btn-large" 
-            [disabled]="!puoAgire"
+            [disabled]="!puoAgire || giraInCorso"
             (click)="gira()">
-            🎰 {{ testoGiraRuota }}
+            🎰 {{ giraInCorso ? 'LA RUOTA GIRA...' : testoGiraRuota }}
           </button>
         </div>
-        <div class="spin-result" *ngIf="ultimoSpicchio">
-          <strong>Risultato:</strong> 
-          <span class="spicchio-value">{{ ultimoSpicchio }}</span>
+      </div>
+
+      <div class="spin-result standalone-spin-result" [class.in-animazione]="giraInCorso" *ngIf="(spicchioAnimazione !== undefined || ultimoSpicchio !== undefined) && fase !== 'FINE' && fase !== 'GIRA' && !giraInCorso">
+        <div class="spicchi-ticker" *ngIf="giraInCorso; else risultatoStandaloneFinale">
+          <span class="spicchio-laterale">{{ spicchioPrecedente ?? '·' }}</span>
+          <span class="spicchio-value">{{ spicchioAnimazione }}</span>
+          <span class="spicchio-laterale">{{ spicchioSuccessivo ?? '·' }}</span>
+          <span class="spicchio-laterale spicchio-futuro">{{ spicchioDopoSuccessivo ?? '·' }}</span>
+          <span class="spicchio-laterale spicchio-futuro-lontano">{{ spicchioTerzoSuccessivo ?? '·' }}</span>
         </div>
+        <ng-template #risultatoStandaloneFinale>
+          <span class="spicchio-value">{{ ultimoSpicchio }}</span>
+        </ng-template>
       </div>
 
-      <div class="spin-result standalone-spin-result" *ngIf="ultimoSpicchio && fase !== 'FINE' && !(canPlay && fase === 'GIRA' && puoAgire && !isAutoSingolaChiamata && tipoManche !== 'DOPO_CAMPANELLA')">
-        <strong>Risultato:</strong>
-        <span class="spicchio-value">{{ ultimoSpicchio }}</span>
-      </div>
-
-      <div class="action-group" *ngIf="canPlay && isFase('PARLA') && puoAgire && !isAutoSingolaChiamata">
+      <div class="action-group" *ngIf="!giraInCorso && canPlay && isFase('PARLA') && puoAgire && !isAutoSingolaChiamata">
         <h3>Chiama Consonante</h3>
         <div class="vowels-grid">
           <button 
@@ -93,7 +111,7 @@ import { Giocatore } from '../models/game.model';
         </div>
       </div>
 
-      <div class="action-group" *ngIf="canPlay && (fase === 'GIRA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && puoAgire && !isAutoSingolaChiamata && !isGimmiGiraRuota">
+      <div class="action-group" *ngIf="!giraInCorso && canPlay && (fase === 'GIRA' || (isUltimoTurnoGiraGimmi && fase === 'PARLA')) && puoAgire && !isAutoSingolaChiamata && !isGimmiGiraRuota">
         <h3>Compra Vocale</h3>
         <div class="vowels-grid">
           <button 
@@ -181,12 +199,46 @@ import { Giocatore } from '../models/game.model';
       text-align: center;
       font-size: 1.3em;
       animation: pulse 0.5s ease;
+
+      &.in-animazione {
+        overflow: hidden;
+        animation: ruota-ticker 0.6s linear infinite;
+      }
+
+      .spicchi-ticker {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        align-items: center;
+        gap: 16px;
+        min-height: 42px;
+      }
+
+      .spicchio-laterale {
+        color: rgba(214, 48, 49, 0.45);
+        font-size: 0.8em;
+        font-weight: 700;
+      }
+
+      .spicchio-futuro {
+        font-size: 0.6em;
+        opacity: 0.75;
+      }
+
+      .spicchio-futuro-lontano {
+        font-size: 0.45em;
+        opacity: 0.5;
+      }
+
+      .spicchi-ticker .spicchio-value,
+      .spicchi-ticker .spicchio-laterale {
+        animation: scorri-spicchio 0.6s ease-out;
+      }
       
       .spicchio-value {
         color: #d63031;
         font-weight: bold;
         font-size: 1.4em;
-        margin-left: 10px;
+        margin-left: 0;
       }
     }
 
@@ -216,6 +268,17 @@ import { Giocatore } from '../models/game.model';
       100% { transform: scale(1); }
     }
 
+    @keyframes ruota-ticker {
+      0% { filter: brightness(0.9); transform: translateY(2px); }
+      50% { filter: brightness(1.12); transform: translateY(-2px); }
+      100% { filter: brightness(0.9); transform: translateY(2px); }
+    }
+
+    @keyframes scorri-spicchio {
+      0% { opacity: 0.35; transform: translateX(20px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+
     @media (max-width: 768px) {
       .vowels-grid {
         grid-template-columns: repeat(9, 1fr);
@@ -229,6 +292,12 @@ export class AzioniComponent {
   @Input() fase?: string;
   @Input() canPlay = false;
   @Input() ultimoSpicchio?: string | number;
+  @Input() spicchioAnimazione?: string | number;
+  @Input() spicchioPrecedente?: string | number;
+  @Input() spicchioSuccessivo?: string | number;
+  @Input() spicchioDopoSuccessivo?: string | number;
+  @Input() spicchioTerzoSuccessivo?: string | number;
+  @Input() giraInCorso = false;
   @Input() tipoManche?: string;
   @Input() categoriaManche?: string;
   @Input() modalitaUltimoTurno?: string;

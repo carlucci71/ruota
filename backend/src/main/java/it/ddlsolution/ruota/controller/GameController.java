@@ -55,6 +55,10 @@ public class GameController {
         Object gira = gameService.gira(forzato);
         Map<String, Object> ret = gameService.buildInfo();
         ret.put("SPICCHIO", gira);
+        ret.put("SPICCHI", gameService.getSpicchiUltimaEstrazione());
+        ret.put("INDICE_SPICCHIO", gameService.getIndiceUltimoSpicchio());
+        ret.put("GIOCATORE_GIRO", gameService.getUltimoGiocatoreGiro());
+        ret.put("VERSIONE_ESTRAZIONE_RUOTA", gameService.getVersioneEstrazioneRuota());
         gameWebSocketHandler.broadcast(ret, "GIRA");
         return ResponseEntity.ok(ret);
     }

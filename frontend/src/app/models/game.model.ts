@@ -42,6 +42,10 @@ export interface GameInfo {
   CONTESTO?: string;
   CONSONANTE?: string;
   VOCALE?: string;
+  SPICCHI?: (string | number)[];
+  INDICE_SPICCHIO?: number;
+  GIOCATORE_GIRO?: string;
+  VERSIONE_ESTRAZIONE_RUOTA?: number;
   SPICCHIO: string | number;
   [key: string]: any; // Per gestire chiavi dinamiche
 }

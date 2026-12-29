@@ -84,24 +84,24 @@ I messaggi appaiono in alto nelle azioni con colori diversi:
 2. **Turno di Mario**:
    - Stato: "🎯 Turno di: MARIO"
    - Fase: GIRA
-   - Clicca "GIRA LA RUOTA" → Risultato: 500
+   - Clicca "GIRA LA RUOTA" → Uscito: 500
    - Fase diventa: PARLA
    - Chiama consonante "R" → Trovate 3 R! (+1500 punti)
    - Fase ritorna: GIRA
 
 3. **Mario rigira**:
-   - Clicca "GIRA LA RUOTA" → Risultato: PASSA
+   - Clicca "GIRA LA RUOTA" → Uscito: PASSA
    - Turno passa automaticamente a Luigi
 
 4. **Turno di Luigi**:
    - Stato: "🎯 Turno di: LUIGI"
-   - Clicca "GIRA LA RUOTA" → Risultato: 300
+   - Clicca "GIRA LA RUOTA" → Uscito: 300
    - Compra vocale "A" → Trovate 2 A! (costa punti)
-   - Clicca "GIRA LA RUOTA" → Risultato: BANCAROTTA
+   - Clicca "GIRA LA RUOTA" → Uscito: BANCAROTTA
    - Luigi perde tutti i punti! Turno passa a Mario
 
 5. **Mario tenta la soluzione**:
-   - Clicca "GIRA LA RUOTA" → Risultato: 200
+   - Clicca "GIRA LA RUOTA" → Uscito: 200
    - Scrive nel campo soluzione: "ROMA CAPUT MUNDI"
    - Clicca "RISOLVI" → 🎉 SOLUZIONE CORRETTA! HAI VINTO! 🎉
 

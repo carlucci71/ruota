@@ -9,8 +9,14 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.ObjectUtils;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +34,8 @@ import java.util.Set;
 public class GameService {
     public final static char PLACEHOLDER = '-';
     private final Utility utility;
+    @Value("${game.force-file:src/main/resources/forza.txt}")
+    private String forzaFile;
     private Giocatore giocatoreTurno;
     private Giocatore giocatoreIniziaManche;
     private Tabellone tabelloneTurno;
@@ -50,6 +58,10 @@ public class GameService {
     private int contaChiamateNascoste;
     private ModalitaUltimoTurno modalitaUltimoTurno;
     private int versioneSorteggioUltimoTurno;
+    private List<Object> spicchiUltimaEstrazione;
+    private int versioneEstrazioneRuota;
+    private Integer indiceUltimoSpicchio;
+    private String ultimoGiocatoreGiro;
 
     private void sorteggiaModalitaUltimoTurno() {
         modalitaUltimoTurno = utility.randomUntil(4) == 1
@@ -145,6 +157,7 @@ public class GameService {
         if (fase != Fase.GIRA) {
             throw new RuntimeException("Puoi girare solo se sei nella fase GIRA, ora sei in fase: " + fase.name());
         }
+        ultimoGiocatoreGiro = giocatoreTurno.getNome();
         List<Object> ruotaBase = ruotaBase();
         List<Object> ruota = new ArrayList<>();
         for (int i = 0; i < ruotaBase.size(); i++) {
@@ -171,7 +184,7 @@ public class GameService {
                 spicchio = manches.get(progMancheCorrente).valoreCresce;
             }
             if (spicchio.equals(SpicchiCustom.TRIPLO)) {
-                if (raddoppiaUse || isUltimoTurnoGiraGimmi()) {
+                if (isUltimoTurnoGiraGimmi()) {
                     spicchio = SpicchiCustom.BANCAROTTA;
                 }
             }
@@ -180,6 +193,11 @@ public class GameService {
             }
             ruota.add(spicchio);
         }
+        spicchiUltimaEstrazione = List.copyOf(ruota);
+        if (forzato == null) {
+            forzato = consumaPrimaForzatura(ruota);
+        }
+        versioneEstrazioneRuota++;
         fase = Fase.PARLA;
         Object ottenuto = getSpicchio(ruota, forzato);
         if (isUltimoTurnoGiraGimmi()) {
@@ -190,14 +208,18 @@ public class GameService {
             return ottenuto;
         }
         if (ottenuto.equals(SpicchiCustom.TRIPLO)) {
-            int randomTriplo = utility.randomUntil(3);
-            if (ottenuto.toString().equals(forzato)) {
-                ottenuto = SpicchiCustom.RADDOPPIA;
+            if (raddoppiaUse){
+                ottenuto = SpicchiCustom.BANCAROTTA;
             } else {
-                if (randomTriplo == 1 || randomTriplo == 3) {
-                    ottenuto = SpicchiCustom.BANCAROTTA;
-                } else {
+                int randomTriplo = utility.randomUntil(3);
+                if (ottenuto.toString().equals(forzato)) {
                     ottenuto = SpicchiCustom.RADDOPPIA;
+                } else {
+                    if (randomTriplo == 1 || randomTriplo == 3) {
+                        ottenuto = SpicchiCustom.BANCAROTTA;
+                    } else {
+                        ottenuto = SpicchiCustom.RADDOPPIA;
+                    }
                 }
             }
         }
@@ -240,23 +262,87 @@ public class GameService {
         if (ottenuto.equals(SpicchiCustom.RADDOPPIA)) {
             raddoppiaUse = true;
         }
-        if (ottenuto.equals(SpicchiCustom.CINEMA)) {
-            raddoppiaUse = true;
-        }
         return ottenuto;
     }
 
     private Object getSpicchio(List ruota, String forzato) {
         if (forzato == null) {
-            return ruota.get(utility.randomUntil(ruota.size()) - 1);
+            indiceUltimoSpicchio = utility.randomUntil(ruota.size()) - 1;
+            return ruota.get(indiceUltimoSpicchio);
         } else {
-            for (Object o : ruota) {
-                if (o.toString().equals(forzato)) return o;
+            for (int i = 0; i < ruota.size(); i++) {
+                Object o = ruota.get(i);
+                if (o.toString().equals(forzato)) {
+                    indiceUltimoSpicchio = i;
+                    return o;
+                }
                 //if (o.toString().equals(forzato.equals(SpicchiCustom.TRIPLO.name()) ? SpicchiCustom.RADDOPPIA.name():forzato)) return o;
 
             }
         }
         throw new RuntimeException("Impossibile forzare: " + forzato);
+    }
+
+    private synchronized String consumaPrimaForzatura(List<Object> ruota) {
+        Path file = risolviFileForzatura();
+        if (!Files.exists(file)) {
+            return null;
+        }
+        try {
+            List<String> righe = Files.readAllLines(file);
+            for (int i = 0; i < righe.size(); i++) {
+                String riga = righe.get(i).trim();
+                if (riga.isEmpty()) {
+                    continue;
+                }
+                String forzatura = riga.toUpperCase();
+                boolean valida = ruota.stream()
+                        .anyMatch(spicchio -> spicchio.toString().equalsIgnoreCase(forzatura));
+                if (!valida) {
+                    log.warn("Valore '{}' ignorato da forza.txt: non presente nella ruota corrente", riga);
+                    continue;
+                }
+
+                List<String> rimanenti = new ArrayList<>(righe.subList(i + 1, righe.size()));
+                while (!rimanenti.isEmpty() && rimanenti.getFirst().isBlank()) {
+                    rimanenti.removeFirst();
+                }
+                riscriviFileForzatura(file, rimanenti);
+                return forzatura;
+            }
+            if (!righe.isEmpty()) {
+                riscriviFileForzatura(file, List.of());
+            }
+            return null;
+        } catch (IOException e) {
+            throw new IllegalStateException("Impossibile leggere o aggiornare " + file, e);
+        }
+    }
+
+    private Path risolviFileForzatura() {
+        Path file = Path.of(forzaFile == null ? "src/main/resources/forza.txt" : forzaFile);
+        if (!file.isAbsolute() && !Files.exists(file)) {
+            Path dalRoot = Path.of("backend").resolve(file);
+            if (Files.exists(dalRoot)) {
+                return dalRoot;
+            }
+        }
+        return file;
+    }
+
+    private void riscriviFileForzatura(Path file, List<String> righe) throws IOException {
+        Path fileAssoluto = file.toAbsolutePath();
+        Path temporaneo = Files.createTempFile(fileAssoluto.getParent(), "forza-", ".tmp");
+        try {
+            Files.write(temporaneo, righe);
+            try {
+                Files.move(temporaneo, fileAssoluto, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporaneo, fileAssoluto, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporaneo);
+        }
     }
 
     public int adaptLettera(Character lettera) {
@@ -396,6 +482,10 @@ public class GameService {
         valoreUltimoGiro = null;
         modalitaUltimoTurno = null;
         versioneSorteggioUltimoTurno = 0;
+        spicchiUltimaEstrazione = null;
+        versioneEstrazioneRuota = 0;
+        indiceUltimoSpicchio = null;
+        ultimoGiocatoreGiro = null;
         giocatoreIniziaManche = null;
         progMancheCorrente = null;
         contaTriplete = new HashMap<>();
@@ -638,20 +728,14 @@ Passa
         if (trovato.equals(GameService.SpicchiCustom.JOLLY.name())) {
             if (trovate > 0) {
                 addJollyGiocatore();
-            } else {
-                nextGiocatoreEGira();
             }
         } else if (trovato.equals(GameService.SpicchiCustom.RADDOPPIA.name())) {
             if (trovate > 0) {
                 raddoppiaGiocatore();
-            } else {
-                nextGiocatoreEGira();
             }
         } else if (trovato.equals(GameService.SpicchiCustom.GARAGE.name())) {
             if (trovate > 0) {
                 garageGiocatore();
-            } else {
-                nextGiocatoreEGira();
             }
         } else {
             numero = Integer.parseInt(trovato.toString());

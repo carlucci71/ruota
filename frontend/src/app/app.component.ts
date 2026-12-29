@@ -10,6 +10,11 @@ import { AzioniComponent } from './components/azioni.component';
 import { SetupComponent } from './components/setup.component';
 import { MessaggioComponent } from './components/messaggio.component';
 
+const passiMinimi = 3;
+const casualeNumeroPassi=8;
+const delayRuota = 150;
+
+
 /** Intervallo (in ms) tra una chiamata automatica e l'altra nella manche AUTO_SINGOLA_CHIAMATA */
 const AUTO_SINGOLA_CHIAMATA_INTERVALO_MS = 2000;
 
@@ -51,6 +56,12 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
           [fase]="gameInfo?.Fase"
           [canPlay]="canPlay()"
           [ultimoSpicchio]="ultimoSpicchio"
+          [spicchioAnimazione]="spicchioAnimazione"
+          [spicchioPrecedente]="spicchioPrecedente"
+          [spicchioSuccessivo]="spicchioSuccessivo"
+          [spicchioDopoSuccessivo]="spicchioDopoSuccessivo"
+          [spicchioTerzoSuccessivo]="spicchioTerzoSuccessivo"
+          [giraInCorso]="giraInCorso"
           [tipoManche]="gameInfo?.TipoManche"
           [categoriaManche]="gameInfo?.CategoriaManche"
           [modalitaUltimoTurno]="gameInfo?.ModalitaUltimoTurno"
@@ -156,6 +167,12 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
 export class AppComponent implements OnInit, OnDestroy {
   gameInfo?: GameInfo;
   ultimoSpicchio?: string | number;
+  spicchioAnimazione?: string | number;
+  spicchioPrecedente?: string | number;
+  spicchioSuccessivo?: string | number;
+  spicchioDopoSuccessivo?: string | number;
+  spicchioTerzoSuccessivo?: string | number;
+  giraInCorso = false;
   sorteggioUltimoRoundInCorso = false;
   lastMessage?: { text: string; type: string };
   showDebug = false;
@@ -170,6 +187,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private realtimeSubscription?: Subscription;
   private statoConnessioneSubscription?: Subscription;
   private timerStepSorteggio?: ReturnType<typeof setTimeout>;
+  private timerGiroRuota?: ReturnType<typeof setTimeout>;
+  private ultimaVersioneEstrazioneRuota = 0;
   private versioneSorteggioUltimoTurno = 0;
   private resyncTimer?: ReturnType<typeof setInterval>;
   private ultimoResync = 0;
@@ -215,6 +234,10 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.timerStepSorteggio) {
       clearTimeout(this.timerStepSorteggio);
       this.timerStepSorteggio = undefined;
+    }
+    if (this.timerGiroRuota) {
+      clearTimeout(this.timerGiroRuota);
+      this.timerGiroRuota = undefined;
     }
   }
 
@@ -277,6 +300,19 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private setGameInfo(data: GameInfo): void {
     this.gameInfo = data;
+    if (data.Fase === 'SETUP') {
+      if (this.timerGiroRuota) {
+        clearTimeout(this.timerGiroRuota);
+        this.timerGiroRuota = undefined;
+      }
+      this.giraInCorso = false;
+      this.spicchioAnimazione = undefined;
+      this.spicchioPrecedente = undefined;
+      this.spicchioSuccessivo = undefined;
+      this.spicchioDopoSuccessivo = undefined;
+      this.spicchioTerzoSuccessivo = undefined;
+      this.ultimaVersioneEstrazioneRuota = 0;
+    }
     this.handleStepUltimoRound(data);
     this.handleTipoManche();
     this.handleTentaFase();
@@ -318,7 +354,10 @@ export class AppComponent implements OnInit, OnDestroy {
    */
   private handleRealtimeMessage(messaggio: RealtimeMessage): void {
     const contesto = messaggio.data?.CONTESTO;
-    if (contesto === 'SOLUZIONE'){
+    if (contesto === 'GIRA') {
+      this.avviaAnimazioneRuota(messaggio.data!);
+      return;
+    } else if (contesto === 'SOLUZIONE'){
         this.handleSoluzione(messaggio.data!);
     } else if (contesto === 'CONSONANTE'){
       this.handleChiamaConsonante(messaggio.data!);
@@ -705,8 +744,19 @@ export class AppComponent implements OnInit, OnDestroy {
   initGame(): void {
     this.gameService.initGame().subscribe({
       next: (data) => {
+        if (this.timerGiroRuota) {
+          clearTimeout(this.timerGiroRuota);
+          this.timerGiroRuota = undefined;
+        }
         this.setGameInfo(data);
         this.ultimoSpicchio = undefined;
+        this.spicchioAnimazione = undefined;
+        this.spicchioPrecedente = undefined;
+        this.spicchioSuccessivo = undefined;
+        this.spicchioDopoSuccessivo = undefined;
+        this.spicchioTerzoSuccessivo = undefined;
+        this.giraInCorso = false;
+        this.ultimaVersioneEstrazioneRuota = 0;
         this.showMessage('Gioco resettato', 'info');
       },
       error: (err) => {
@@ -731,14 +781,65 @@ export class AppComponent implements OnInit, OnDestroy {
   giraRuota(): void {
     this.gameService.giraRuota().subscribe({
       next: (data: GameInfo) => {
-        this.setGameInfo(data);
-        this.ultimoSpicchio = data.SPICCHIO;
-        this.showMessage(`Hai ottenuto: ${data.SPICCHIO}`, 'success');
+        this.avviaAnimazioneRuota(data);
       },
       error: (err) => {
         this.showMessage(err.error?.message || 'Errore giro ruota', 'error');
       }
     });
+  }
+
+  private avviaAnimazioneRuota(data: GameInfo): void {
+    const versione = data.VERSIONE_ESTRAZIONE_RUOTA ?? 0;
+    if (versione && versione <= this.ultimaVersioneEstrazioneRuota) {
+      return;
+    }
+    if (versione) {
+      this.ultimaVersioneEstrazioneRuota = versione;
+    }
+    if (this.timerGiroRuota) {
+      clearTimeout(this.timerGiroRuota);
+    }
+
+    this.setGameInfo(data);
+    this.ultimoSpicchio = undefined;
+    this.giraInCorso = true;
+    const spicchi = data.SPICCHI?.length ? data.SPICCHI : [data.SPICCHIO];
+    const indiceFinale = data.INDICE_SPICCHIO ?? 0;
+    const totalePassi = passiMinimi + Math.floor(Math.random() * casualeNumeroPassi);
+    let passo = 0;
+
+    const tick = () => {
+      passo++;
+      // La posizione si conta a ritroso da quella finale, così la sequenza è sempre quella di SPICCHI
+      const posizione = indiceFinale - totalePassi + passo;
+      const spicchio = (offset: number) =>
+        spicchi[((posizione + offset) % spicchi.length + spicchi.length) % spicchi.length];
+      this.spicchioPrecedente = spicchio(-1);
+      // All'arrivo si mostra l'esito, che può differire dallo spicchio (es. TRIPLO -> RADDOPPIA)
+      this.spicchioAnimazione = passo === totalePassi ? data.SPICCHIO : spicchio(0);
+      this.spicchioSuccessivo = spicchio(1);
+      this.spicchioDopoSuccessivo = spicchio(2);
+      this.spicchioTerzoSuccessivo = spicchio(3);
+      if (passo < totalePassi) {
+        const attesa = delayRuota + Math.round(Math.pow(passo / totalePassi, 2) * 1200);
+        this.timerGiroRuota = setTimeout(tick, attesa);
+        return;
+      }
+      this.timerGiroRuota = setTimeout(() => {
+        this.spicchioAnimazione = undefined;
+        this.spicchioPrecedente = undefined;
+        this.spicchioSuccessivo = undefined;
+        this.spicchioDopoSuccessivo = undefined;
+        this.spicchioTerzoSuccessivo = undefined;
+        this.ultimoSpicchio = data.SPICCHIO;
+        this.giraInCorso = false;
+        this.timerGiroRuota = undefined;
+        this.showMessage(`${data.GIOCATORE_GIRO || data.GiocatoreTurno} ha ottenuto: ${data.SPICCHIO}`, 'success');
+      }, 1400);
+    };
+
+    tick();
   }
 
   chiamaConsonante(consonante: string): void {

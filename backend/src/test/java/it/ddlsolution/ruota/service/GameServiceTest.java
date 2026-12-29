@@ -9,6 +9,8 @@ import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -43,6 +45,76 @@ class GameServiceTest {
                 .filter(giocatore -> giocatore.getNome().equalsIgnoreCase(nome))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @Test
+    void consonanteAssenteConGaragePassaUnaSolaVoltaIlTurno() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", 1);
+        game.avvia("GIMMI");
+        setPrivateField(game, "fase", GameService.Fase.GIRA);
+        game.gira("GARAGE");
+        Map<String, Object> esito = game.chiamaConsonante('Z', GameService.SpicchiCustom.GARAGE.name());
+
+        assertEquals(0, esito.get("TROVATE"));
+        assertEquals("BUBU", game.getGiocatoreTurno().getNome());
+        assertEquals(GameService.Fase.GIRA, game.getFase());
+    }
+
+    @Test
+    void giraConsumaLeUsciteForzateInOrdine() throws Exception {
+        Path forzaFile = Files.createTempFile("forza-", ".txt");
+        Files.writeString(forzaFile, "500\n700\n");
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        setPrivateField(game, "progMancheCorrente", 1);
+        setPrivateField(game, "forzaFile", forzaFile.toString());
+        setPrivateField(game, "fase", GameService.Fase.GIRA);
+        game.setGiocatoreTurno("GIMMI");
+
+        assertEquals(500, game.gira(null));
+        assertEquals("700" + System.lineSeparator(), Files.readString(forzaFile));
+
+        setPrivateField(game, "fase", GameService.Fase.GIRA);
+        assertEquals(700, game.gira(null));
+        assertEquals("", Files.readString(forzaFile));
+    }
+
+    @Test
+    void giraSaltaValoriForzatiNonValidi() throws Exception {
+        Path forzaFile = Files.createTempFile("forza-", ".txt");
+        Files.writeString(forzaFile, "NON_VALIDO\n700\n");
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        setPrivateField(game, "progMancheCorrente", 1);
+        setPrivateField(game, "forzaFile", forzaFile.toString());
+        setPrivateField(game, "fase", GameService.Fase.GIRA);
+        game.setGiocatoreTurno("GIMMI");
+
+        assertEquals(700, game.gira(null));
+        assertEquals("", Files.readString(forzaFile));
+    }
+
+    @Test
+    void soluzioneErrataConGaragePassaAlGiocatoreSuccessivo() {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloneTurno(new Tabellone("TEST,PROVA"));
+        game.setGiocatoreTurno("GIMMI");
+        Giocatore gimmi = getGiocatore(game, "GIMMI");
+        gimmi.setWithGarage(true);
+
+        Map<String, Object> esito = game.soluzione("SBAGLIATA");
+
+        assertEquals("KO", esito.get("ESITO"));
+        assertEquals("BUBU", game.getGiocatoreTurno().getNome());
+        assertEquals(GameService.Fase.GIRA, game.getFase());
     }
 
     @Test
