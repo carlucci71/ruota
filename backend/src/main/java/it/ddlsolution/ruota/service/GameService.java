@@ -142,6 +142,13 @@ public class GameService {
         }
         fase = Fase.PARLA;
         Object ottenuto = getSpicchio(ruota, forzato);
+        if (progMancheCorrente == manches.size() - 1) {
+            valoreUltimoGiro = ottenuto instanceof Integer
+                    ? (Integer) ottenuto
+                    : manches.get(progMancheCorrente).valoreCresce;
+            fase = Fase.PARLA;
+            return ottenuto;
+        }
         if (ottenuto.equals(SpicchiCustom.TRIPLO)) {
             int randomTriplo = utility.randomUntil(3);
             if (ottenuto.toString().equals(forzato)) {
@@ -488,14 +495,14 @@ public class GameService {
             giocatore = giocatori.stream().toList().stream().filter(g -> g.getNome().equalsIgnoreCase(nomeGiocatoreAvvia)).findFirst().orElseThrow(() -> new RuntimeException("Giocatore non trovato: " + nomeGiocatoreAvvia));
         }
         setGiocatoreTurno(giocatore.getNome());
-        int fraseRandom = utility.randomUntil(tabelloni.size());
+        int fraseRandom = utility.randomUntil(tabelloni.size()) - 1;
         //fraseRandom = 0;// frase fissa
         Tabellone tabellone = tabelloni.get(fraseRandom);
         setTabelloneTurno(tabellone);
         contaChiamateNascoste = 0;
         fase = Fase.GIRA;
         if (progMancheCorrente == manches.size() - 1) {
-            sceltaUltimoGiro();
+            valoreUltimoGiro = null;
         }
         if (manches.get(progMancheCorrente).isCinema) {
             contaCiakUse = 0;
@@ -568,6 +575,21 @@ Passa
         Map<String, Object> ret = new LinkedHashMap<>();
         ret.put("CONSONANTE", consonante);
         ret.put("TROVATE", trovate);
+        if (progMancheCorrente == manches.size() - 1) {
+            int valoreFisso = valoreUltimoGiro != null
+                    ? valoreUltimoGiro
+                    : manches.get(progMancheCorrente).valoreCresce;
+            int punti = valoreFisso * trovate;
+            incrementaPuntiMancheGiocatoreCorrente(punti);
+            ret.put("PUNTI", punti);
+            if (trovate == 0) {
+                nextGiocatoreEGira();
+                fase = Fase.PARLA;
+            } else {
+                fase = Fase.TENTA;
+            }
+            return ret;
+        }
         if (trovato.equals(GameService.SpicchiCustom.JOLLY.name())) {
             if (trovate > 0) {
                 addJollyGiocatore();
@@ -595,7 +617,6 @@ Passa
         if (trovate == 0) {
             nextGiocatoreEGira();
         }
-
         if (valoreUltimoGiro != null) {
             ret.put("SPICCHIO", valoreUltimoGiro);
             if (trovate > 0) {
@@ -605,10 +626,6 @@ Passa
             }
         } else {
             fase = Fase.GIRA;
-        }
-        if (progMancheCorrente == manches.size() - 1 && valoreUltimoGiro == null) {
-            sceltaUltimoGiro();
-            ret.put("SPICCHIO", valoreUltimoGiro);
         }
         return ret;
     }
@@ -633,8 +650,8 @@ Passa
 
     public Map<String, Object> compraVocale(Character vocale) {
         Map<String, Object> ret = new HashMap<>();
-        if (fase != Fase.GIRA) {
-            throw new RuntimeException("Puoi girare solo se sei nella fase GIRA, ora sei in fase: " + fase.name());
+        if (fase != Fase.GIRA && !(progMancheCorrente == manches.size() - 1 && fase == Fase.PARLA)) {
+            throw new RuntimeException("Puoi comprare una vocale solo nelle fasi GIRA o PARLA, ora sei in fase: " + fase.name());
         }
         if (isVocale(vocale) == false) {
             throw new RuntimeException("La vocale non è ammessa: " + vocale);
@@ -646,11 +663,20 @@ Passa
         }
         incrementaPuntiMancheGiocatoreCorrente(-500);
         int trovate = adaptLettera(vocale);
-        if (trovate == 0) {
+        if (trovate == 0 && progMancheCorrente != manches.size() - 1) {
             nextGiocatoreEGira();
         }
         ret.put("TROVATE", trovate);
-        fase = Fase.GIRA;
+        if (progMancheCorrente == manches.size() - 1) {
+            if (trovate == 0) {
+                nextGiocatoreEGira();
+                fase = Fase.PARLA;
+            } else {
+                fase = Fase.TENTA;
+            }
+        } else {
+            fase = Fase.GIRA;
+        }
         return ret;
     }
 
@@ -705,7 +731,7 @@ Passa
             ret.put("ESITO", "KO");
             nextGiocatoreEGira();
             if (valoreUltimoGiro == null) {
-                fase = Fase.GIRA;
+                fase = progMancheCorrente == manches.size() - 1 ? Fase.PARLA : Fase.GIRA;
             } else {
                 ret.put("SPICCHIO", valoreUltimoGiro);
                 fase = Fase.PARLA;
@@ -724,7 +750,11 @@ Passa
         }
         ret.put("ESITO", "KO");
         nextGiocatoreEGira();
-        fase = Fase.PARLA;
+        if (progMancheCorrente == manches.size() - 1) {
+            fase = Fase.PARLA;
+        } else {
+            fase = Fase.PARLA;
+        }
         return ret;
     }
 

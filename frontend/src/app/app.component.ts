@@ -51,6 +51,7 @@ const GIOCATORE_CONNESSO_KEY = 'ruota.giocatoreConnesso';
           [canPlay]="canPlay()"
           [ultimoSpicchio]="ultimoSpicchio"
           [tipoManche]="gameInfo?.TipoManche"
+          [categoriaManche]="gameInfo?.CategoriaManche"
           [giocatorePrenotato]="gameInfo?.GiocatorePrenotato"
           [timerAttivo]="isTimerAttivo()"
           [isAutoSingolaChiamata]="isAutoSingolaChiamata()"
@@ -693,6 +694,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   chiamaConsonante(consonante: string): void {
+    const isUltimoTurno = this.gameInfo?.CategoriaManche === 'ULTIMO_TURNO';
     if (!this.ultimoSpicchio) {
       this.showMessage('Devi prima girare la ruota!', 'error');
       return;

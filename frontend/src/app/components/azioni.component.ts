@@ -43,7 +43,7 @@ import { Giocatore } from '../models/game.model';
       </div>
       </div>
       </div>
-      <div class="solution-row" *ngIf="canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA' || fase === 'TENTA') && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
+      <div class="solution-row" *ngIf="canPlay && puoAgire && !tentaTimerAttivo && !timerAttivo && (!isUltimoTurno && (fase === 'GIRA' || tipoManche === 'DOPO_CAMPANELLA') || fase === 'TENTA') && (!isAutoSingolaChiamata || (giocatorePrenotato && giocatorePrenotato !== '--'))">
         <div class="flex-row">
           <input 
             type="text" 
@@ -93,7 +93,7 @@ import { Giocatore } from '../models/game.model';
         </div>
       </div>
 
-      <div class="action-group" *ngIf="canPlay && fase === 'GIRA' && puoAgire && !isAutoSingolaChiamata">
+      <div class="action-group" *ngIf="canPlay && (fase === 'GIRA' || (isUltimoTurno && fase === 'PARLA')) && puoAgire && !isAutoSingolaChiamata">
         <h3>Compra Vocale</h3>
         <div class="vowels-grid">
           <button 
@@ -228,6 +228,7 @@ export class AzioniComponent {
   @Input() canPlay = false;
   @Input() ultimoSpicchio?: string | number;
   @Input() tipoManche?: string;
+  @Input() categoriaManche?: string;
   @Input() giocatorePrenotato?: string;
   @Input() timerAttivo = false;
   @Input() isAutoSingolaChiamata = false;
@@ -256,6 +257,10 @@ export class AzioniComponent {
       return this.giocatori;
     }
     return this.giocatori.filter(g => g.nome.toUpperCase() === this.giocatoreConnesso!.toUpperCase());
+  }
+
+  get isUltimoTurno(): boolean {
+    return this.categoriaManche === 'ULTIMO_TURNO';
   }
 
   isFase(fase: string): boolean {

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,6 +25,100 @@ class GameServiceTest {
                 .filter(giocatore -> giocatore.getNome().equalsIgnoreCase(nome))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    @Test
+    void ultimaMancheIniziaConLaChiamataDellaConsonante() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+
+        assertEquals(GameService.Fase.GIRA, game.getFase());
+    }
+
+    @Test
+    void dopoLaConsonanteDellUltimaMancheSiPassaAllaSoluzione() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,PIPA")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+        Giocatore gimmi = getGiocatore(game, "GIMMI");
+        gimmi.setPuntiManche(0);
+        Map<String, Object> esito = game.chiamaConsonante('P', 500);
+
+        assertEquals(GameService.Fase.TENTA, game.getFase());
+        assertEquals(1000, gimmi.getPuntiManche());
+        assertEquals(1000, esito.get("PUNTI"));
+    }
+
+    @Test
+    void compraVocaleDellUltimaManchePassaSubitoAllaSoluzione() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(
+                    new Tabellone("TEST,PIPA"),
+                    new Tabellone("ALTRO,PROVA")
+        ));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+        Giocatore gimmi = getGiocatore(game, "GIMMI");
+        gimmi.setPuntiManche(500);
+
+        game.compraVocale('A');
+
+        assertEquals(GameService.Fase.TENTA, game.getFase());
+    }
+
+    @Test
+    void consonanteZeroNellUltimaManchePassaAlGiocatoreSuccessivo() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(
+                new Tabellone("TEST,PIPA"),
+                new Tabellone("ALTRO,PROVA")
+        ));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+
+        Map<String, Object> esito = game.chiamaConsonante('Z', 500);
+
+        assertEquals(0, esito.get("TROVATE"));
+        assertEquals(GameService.Fase.PARLA, game.getFase());
+        assertEquals("BUBU", game.getGiocatoreTurno().getNome());
+    }
+
+    @Test
+    void vocaleZeroNellUltimaManchePassaAlGiocatoreSuccessivo() throws Exception {
+        GameService game = new GameService(new Utility());
+        game.resetGiocatori();
+        game.reset();
+        game.setTabelloni(List.of(new Tabellone("TEST,XZZ")));
+        setPrivateField(game, "progMancheCorrente", game.getManches().size() - 1);
+
+        game.avvia("GIMMI");
+        game.gira("500");
+        Giocatore gimmi = getGiocatore(game, "GIMMI");
+        gimmi.setPuntiManche(500);
+
+        Map<String, Object> esito = game.compraVocale('A');
+
+        assertEquals(0, esito.get("TROVATE"));
+        assertEquals(GameService.Fase.PARLA, game.getFase());
+        assertEquals("BUBU", game.getGiocatoreTurno().getNome());
     }
 
     @Test
